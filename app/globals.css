@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --theme-ink: #1f2937;
+  --theme-line: #d1d5db;
+  --theme-soft: #f8fafc;
+  --theme-panel: #ffffff;
+  --theme-accent: #2563eb;
+  --theme-accent-soft: #dbeafe;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-height: 100%;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  background: #f8fafc;
+  color: var(--theme-ink);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+input,
+button,
+textarea,
+select {
+  font: inherit;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.field-control {
+  border: 1px solid var(--theme-line);
+  border-radius: 0.75rem;
+  background: var(--theme-panel);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.field-control:focus {
+  outline: none;
+  border-color: var(--theme-accent);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.action-button {
+  border: 1px solid var(--theme-accent);
+  border-radius: 0.75rem;
+  background: var(--theme-accent);
+  color: #ffffff;
+  cursor: pointer;
+  transition: opacity 0.2s ease, background 0.2s ease;
+}
+
+.action-button:hover {
+  opacity: 0.92;
+}
+
+.secondary-button {
+  border: 1px solid var(--theme-line);
+  border-radius: 0.75rem;
+  background: #ffffff;
+  color: var(--theme-ink);
+  cursor: pointer;
+}

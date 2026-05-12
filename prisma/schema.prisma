@@ -1,0 +1,31 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model CommunionMass {
+  id             String          @id @default(cuid())
+  name           String
+  benchesCount   Int             @default(6)
+  seatsPerBench  Int             @default(4)
+  children       CommunionChild[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+}
+
+model CommunionChild {
+  id          String         @id @default(cuid())
+  fullName    String
+  benchNumber Int?
+  seatNumber  Int?
+  massId      String
+  mass        CommunionMass  @relation(fields: [massId], references: [id], onDelete: Cascade)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([massId])
+}
