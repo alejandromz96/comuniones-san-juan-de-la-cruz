@@ -4,12 +4,6 @@ export type Communion = {
   hour: string;
 };
 
-export const communions: Communion[] = [];
-
-export function getCommunionBySlug(slug: string) {
-  return communions.find((communion) => communion.slug === slug);
-}
-
 export function formatCommunionDate(date: string) {
   const normalizedDate = date.trim();
 

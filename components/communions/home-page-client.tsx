@@ -3,7 +3,12 @@
 import { Pencil, Plus, Trash2, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import {
+  createCommunionAction,
+  deleteCommunionAction,
+  updateCommunionAction,
+} from "@/app/communion-actions";
 import { CommunionFormDialog, type CommunionFormValues } from "@/components/communions/communion-form-dialog";
 import { EditModeAccessDialog } from "@/components/communions/edit-mode-access-dialog";
 import {
@@ -11,7 +16,6 @@ import {
   setStoredEditMode,
   useStoredEditMode,
 } from "@/components/communions/edit-mode";
-import { readStoredCommunions, useStoredCommunions, writeStoredCommunions } from "@/lib/communion-storage";
 import { formatCommunionTime, groupCommunionsByDate, type Communion } from "@/lib/communions";
 
 type HomePageClientProps = {
@@ -29,11 +33,16 @@ function hasDuplicateSlug(items: Communion[], slug: string, originalSlug?: strin
 
 export function HomePageClient({ initialCommunions }: HomePageClientProps) {
   const currentYear = new Date().getFullYear();
-  const communions = useStoredCommunions(initialCommunions);
+  const [communions, setCommunions] = useState(initialCommunions);
   const groupedCommunions = useMemo(() => groupCommunionsByDate(communions), [communions]);
   const isEditMode = useStoredEditMode(globalEditModeScope);
   const [isAccessModalOpen, setIsAccessModalOpen] = useState(false);
   const [formMode, setFormMode] = useState<FormMode>(null);
+  const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    setCommunions(initialCommunions);
+  }, [initialCommunions]);
 
   function toggleEditMode() {
     if (isEditMode) {
@@ -58,28 +67,35 @@ export function HomePageClient({ initialCommunions }: HomePageClientProps) {
       return;
     }
 
-    const currentItems = readStoredCommunions(initialCommunions);
-
     if (formMode?.type === "edit") {
-      if (hasDuplicateSlug(currentItems, values.slug, formMode.slug)) {
+      if (hasDuplicateSlug(communions, values.slug, formMode.slug)) {
         return;
       }
 
-      writeStoredCommunions(currentItems.map((item) => (item.slug === formMode.slug ? values : item)));
-    } else {
-      if (hasDuplicateSlug(currentItems, values.slug)) {
-        return;
-      }
-
-      writeStoredCommunions([...currentItems, values]);
+      startTransition(async () => {
+        const result = await updateCommunionAction(formMode.slug, values);
+        setCommunions(result.communions);
+        closeFormModal();
+      });
+      return;
     }
 
-    closeFormModal();
+    if (hasDuplicateSlug(communions, values.slug)) {
+      return;
+    }
+
+    startTransition(async () => {
+      const nextCommunions = await createCommunionAction(values);
+      setCommunions(nextCommunions);
+      closeFormModal();
+    });
   }
 
   function handleDeleteCommunion(slug: string) {
-    const currentItems = readStoredCommunions(initialCommunions);
-    writeStoredCommunions(currentItems.filter((item) => item.slug !== slug));
+    startTransition(async () => {
+      const nextCommunions = await deleteCommunionAction(slug);
+      setCommunions(nextCommunions);
+    });
   }
 
   const editingCommunion =
@@ -97,7 +113,8 @@ export function HomePageClient({ initialCommunions }: HomePageClientProps) {
                 type="button"
                 onClick={() => setFormMode({ type: "create" })}
                 aria-label="Añadir comunión"
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-800 transition hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+                disabled={isPending}
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-800 transition hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Plus aria-hidden="true" size={18} strokeWidth={2.25} />
               </button>
@@ -106,8 +123,9 @@ export function HomePageClient({ initialCommunions }: HomePageClientProps) {
             <button
               type="button"
               onClick={toggleEditMode}
+              disabled={isPending}
               aria-label={isEditMode ? "Salir del modo edición" : "Entrar en modo edición"}
-              className={`flex h-10 w-10 items-center justify-center rounded-full border transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 ${
+              className={`flex h-10 w-10 items-center justify-center rounded-full border transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 disabled:cursor-not-allowed disabled:opacity-60 ${
                 isEditMode
                   ? "border-slate-500 bg-slate-800 text-white hover:bg-slate-700"
                   : "border-slate-200 bg-white text-slate-800 hover:bg-slate-100"
@@ -168,8 +186,9 @@ export function HomePageClient({ initialCommunions }: HomePageClientProps) {
                         <button
                           type="button"
                           onClick={() => setFormMode({ type: "edit", slug: communion.slug })}
+                          disabled={isPending}
                           aria-label={`Editar ${communion.slug}`}
-                          className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-800 transition hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+                          className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-800 transition hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           <Pencil aria-hidden="true" size={16} strokeWidth={2.25} />
                         </button>
@@ -177,8 +196,9 @@ export function HomePageClient({ initialCommunions }: HomePageClientProps) {
                         <button
                           type="button"
                           onClick={() => handleDeleteCommunion(communion.slug)}
+                          disabled={isPending}
                           aria-label={`Eliminar ${communion.slug}`}
-                          className="flex h-10 w-10 items-center justify-center rounded-full border border-red-200 bg-white text-red-700 transition hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300"
+                          className="flex h-10 w-10 items-center justify-center rounded-full border border-red-200 bg-white text-red-700 transition hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           <Trash2 aria-hidden="true" size={16} strokeWidth={2.25} />
                         </button>

@@ -3,8 +3,62 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+model Communion {
+  id                   String                       @id @default(cuid())
+  slug                 String                       @unique
+  date                 String
+  hour                 String
+  extraSeatSide        String                       @default("left")
+  children             CommunionDetailChild[]
+  participationItems   CommunionParticipationItem[]
+  benchSeatAssignments CommunionBenchSeatMap[]
+  createdAt            DateTime                     @default(now())
+  updatedAt            DateTime                     @updatedAt
+}
+
+model CommunionDetailChild {
+  id          String     @id
+  name        String
+  seatId      String?
+  communionId String
+  communion   Communion  @relation(fields: [communionId], references: [id], onDelete: Cascade)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([communionId])
+}
+
+model CommunionParticipationItem {
+  id             String     @id
+  group          String
+  title          String
+  assignedPerson String
+  relatedChildId String?
+  content        String
+  communionId    String
+  communion      Communion  @relation(fields: [communionId], references: [id], onDelete: Cascade)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@index([communionId])
+}
+
+model CommunionBenchSeatMap {
+  id          String     @id @default(cuid())
+  benchId     String
+  seatId      String?
+  communionId String
+  communion   Communion  @relation(fields: [communionId], references: [id], onDelete: Cascade)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@unique([communionId, benchId])
+  @@unique([communionId, seatId])
+  @@index([communionId])
 }
 
 model CommunionMass {

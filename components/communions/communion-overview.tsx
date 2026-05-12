@@ -19,7 +19,8 @@ import {
 
 type CommunionOverviewProps = {
   detail: CommunionDetail;
-  onUpdateDetail: (detail: CommunionDetail) => void;
+  isSaving?: boolean;
+  onUpdateDetail: (detail: CommunionDetail) => Promise<void> | void;
 };
 
 type ChildDialogState =
@@ -76,7 +77,7 @@ function reflowChildrenAfterCountChange(
   });
 }
 
-export function CommunionOverview({ detail, onUpdateDetail }: CommunionOverviewProps) {
+export function CommunionOverview({ detail, isSaving = false, onUpdateDetail }: CommunionOverviewProps) {
   const [selectedChildId, setSelectedChildId] = useState<string | null>(null);
   const [childDialogState, setChildDialogState] = useState<ChildDialogState>(null);
   const [participationDialogState, setParticipationDialogState] = useState<ParticipationDialogState>(null);
@@ -306,7 +307,8 @@ export function CommunionOverview({ detail, onUpdateDetail }: CommunionOverviewP
           <button
             type="button"
             onClick={handleRestoreDefaultBenchAssignments}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+            disabled={isSaving}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 disabled:cursor-not-allowed disabled:opacity-60"
           >
             Restaurar asignacion por defecto
           </button>

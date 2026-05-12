@@ -128,9 +128,3 @@ export const emptyCommunionDetail: CommunionDetail = {
   ],
   extraSeatSide: "left",
 };
-
-export const communionDetailsBySlug: Record<string, CommunionDetail> = {};
-
-export function getCommunionDetail(slug: string) {
-  return communionDetailsBySlug[slug] ?? emptyCommunionDetail;
-}

@@ -1,6 +1,7 @@
 import { HomePageClient } from "@/components/communions/home-page-client";
-import { communions } from "@/lib/communions";
+import { getCommunions } from "@/lib/communion-service";
 
-export default function HomePage() {
+export default async function HomePage() {
+  const communions = await getCommunions();
   return <HomePageClient initialCommunions={communions} />;
 }
