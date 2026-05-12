@@ -73,7 +73,10 @@ export function ParticipationList({
                   const isSelected = selectedChildId !== null && item.relatedChildId === selectedChildId;
 
                   return (
-                    <details key={item.id} className={`group ${isSelected ? "bg-slate-50" : ""}`}>
+                    <details
+                      key={item.id}
+                      className={`group ${isSelected ? "relative z-10 -m-px border border-slate-800 bg-slate-50" : ""}`}
+                    >
                       <summary className="flex list-none items-center gap-3 px-3 py-3">
                         <div className="min-w-0 flex-1 cursor-pointer">
                           <p className={`font-semibold ${isSelected ? "text-slate-950" : "text-slate-900"}`}>

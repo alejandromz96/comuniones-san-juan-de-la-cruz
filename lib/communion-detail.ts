@@ -58,34 +58,74 @@ const seats: CommunionSeat[] = [
 
 const benches: CommunionBench[] = [
   { id: "bench-central-left-1", number: 1, zone: "central-left" },
-  { id: "bench-central-left-2", number: 2, zone: "central-left" },
-  { id: "bench-central-left-3", number: 3, zone: "central-left" },
-  { id: "bench-central-right-1", number: 4, zone: "central-right" },
-  { id: "bench-central-right-2", number: 5, zone: "central-right" },
-  { id: "bench-central-right-3", number: 6, zone: "central-right" },
-  { id: "bench-side-left-1", number: 7, zone: "side-left" },
-  { id: "bench-side-left-2", number: 8, zone: "side-left" },
-  { id: "bench-side-left-3", number: 9, zone: "side-left" },
-  { id: "bench-side-left-4", number: 10, zone: "side-left" },
-  { id: "bench-side-left-5", number: 11, zone: "side-left" },
-  { id: "bench-side-left-6", number: 12, zone: "side-left" },
-  { id: "bench-side-right-1", number: 13, zone: "side-right" },
-  { id: "bench-side-right-2", number: 14, zone: "side-right" },
-  { id: "bench-side-right-3", number: 15, zone: "side-right" },
+  { id: "bench-central-left-2", number: 5, zone: "central-left" },
+  { id: "bench-central-left-3", number: 9, zone: "central-left" },
+  { id: "bench-central-right-1", number: 10, zone: "central-right" },
+  { id: "bench-central-right-2", number: 14, zone: "central-right" },
+  { id: "bench-central-right-3", number: 18, zone: "central-right" },
+  { id: "bench-side-left-1", number: 6, zone: "side-left" },
+  { id: "bench-side-left-2", number: 2, zone: "side-left" },
+  { id: "bench-side-left-3", number: 7, zone: "side-left" },
+  { id: "bench-side-left-4", number: 3, zone: "side-left" },
+  { id: "bench-side-left-5", number: 8, zone: "side-left" },
+  { id: "bench-side-left-6", number: 4, zone: "side-left" },
+  { id: "bench-side-right-1", number: 11, zone: "side-right" },
+  { id: "bench-side-right-2", number: 15, zone: "side-right" },
+  { id: "bench-side-right-3", number: 12, zone: "side-right" },
   { id: "bench-side-right-4", number: 16, zone: "side-right" },
-  { id: "bench-side-right-5", number: 17, zone: "side-right" },
-  { id: "bench-side-right-6", number: 18, zone: "side-right" },
+  { id: "bench-side-right-5", number: 13, zone: "side-right" },
+  { id: "bench-side-right-6", number: 17, zone: "side-right" },
 ];
+
+function isBench(value: CommunionBench | undefined): value is CommunionBench {
+  return Boolean(value);
+}
+
+const defaultLeftBenchOrder = [
+  "bench-central-left-1",
+  "bench-side-left-2",
+  "bench-side-left-4",
+  "bench-side-left-6",
+  "bench-central-left-2",
+  "bench-side-left-1",
+  "bench-side-left-3",
+  "bench-side-left-5",
+  "bench-central-left-3",
+] as const;
+
+const defaultRightBenchOrder = [
+  "bench-central-right-1",
+  "bench-side-right-1",
+  "bench-side-right-3",
+  "bench-side-right-5",
+  "bench-central-right-2",
+  "bench-side-right-2",
+  "bench-side-right-4",
+  "bench-side-right-6",
+  "bench-central-right-3",
+] as const;
 
 export const emptyCommunionDetail: CommunionDetail = {
   seats,
   benches,
   children: [],
   participationItems: [],
-  benchSeatAssignments: benches.map((bench, index) => ({
-    benchId: bench.id,
-    seatId: seats[index]?.id ?? null,
-  })),
+  benchSeatAssignments: [
+    ...defaultLeftBenchOrder
+      .map((benchId) => benches.find((bench) => bench.id === benchId))
+      .filter(isBench)
+      .map((bench, index) => ({
+        benchId: bench.id,
+        seatId: seats.filter((seat) => seat.side === "left")[index]?.id ?? null,
+      })),
+    ...defaultRightBenchOrder
+      .map((benchId) => benches.find((bench) => bench.id === benchId))
+      .filter(isBench)
+      .map((bench, index) => ({
+        benchId: bench.id,
+        seatId: seats.filter((seat) => seat.side === "right")[index]?.id ?? null,
+      })),
+  ],
   extraSeatSide: "left",
 };
 

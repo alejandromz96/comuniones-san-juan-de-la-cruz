@@ -71,7 +71,7 @@ export function CommunionMap({
 
   return (
     <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="flex flex-col gap-6 font-sans">
+      <div className="flex flex-col gap-0 font-sans">
         <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4">
           <div className="flex justify-start">
             <SideBenches

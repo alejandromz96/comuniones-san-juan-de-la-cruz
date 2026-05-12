@@ -18,14 +18,10 @@ export function BenchBlock({
   onClick,
   orientation,
 }: BenchBlockProps) {
+  const label = assignedSeatNumber ? formatMapNumber(assignedSeatNumber) : "-";
   const content = (
     <>
-      {formatMapNumber(bench.number)}
-      {isEditMode && assignedSeatNumber ? (
-        <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[0.55rem] font-medium text-slate-500">
-          S{formatMapNumber(assignedSeatNumber)}
-        </span>
-      ) : null}
+      {label}
     </>
   );
 
@@ -34,7 +30,9 @@ export function BenchBlock({
   } ${
     isSelected
       ? "border-slate-900 bg-slate-800 text-white ring-2 ring-slate-200"
-      : "border-slate-300 bg-white text-slate-800"
+      : assignedSeatNumber
+        ? "border-slate-300 bg-white text-slate-800"
+        : "border-slate-200 bg-slate-50 text-slate-400"
   } ${
     isEditMode ? "cursor-pointer hover:border-slate-500 hover:bg-slate-50" : ""
   }`;
@@ -48,8 +46,8 @@ export function BenchBlock({
         aria-label={`Editar banco ${bench.number}`}
         title={
           assignedSeatNumber
-            ? `Banco ${bench.number}, silla ${assignedSeatNumber}`
-            : `Banco ${bench.number}, sin silla asociada`
+            ? `Banco asociado a silla ${assignedSeatNumber}`
+            : `Banco sin silla asociada`
         }
       >
         {content}
@@ -60,7 +58,7 @@ export function BenchBlock({
   return (
     <div
       className={className}
-      aria-label={`Banco ${bench.number}`}
+      aria-label={assignedSeatNumber ? `Banco ${assignedSeatNumber}` : "Banco sin silla asociada"}
     >
       {content}
     </div>

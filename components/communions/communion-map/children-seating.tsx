@@ -1,3 +1,4 @@
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { ExtraSeatSide } from "@/lib/communion-detail";
 import type { CommunionChild, CommunionSeat } from "@/lib/communion-detail";
 import { SeatButton } from "@/components/communions/communion-map/seat-button";
@@ -27,39 +28,33 @@ export function ChildrenSeating({
 
   return (
     <div className="flex w-full flex-col gap-2 overflow-visible">
-      {hasExtraSeat ? (
+      {isEditMode && hasExtraSeat ? (
         <div className="grid w-full grid-cols-[minmax(0,1fr)_1rem_minmax(0,1fr)] items-center text-[0.65rem] font-medium text-slate-500">
-          <div className="flex justify-end">
-            {extraSeatSide === "left" ? (
-              isEditMode ? (
-                <button
-                  type="button"
-                  onClick={onToggleExtraSeatSide}
-                  className="rounded px-2 py-0.5 text-slate-700 transition hover:bg-slate-100"
-                >
-                  Extra ←
-                </button>
+          <div />
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={onToggleExtraSeatSide}
+              className="flex h-9 w-9 items-center justify-center rounded text-slate-700 transition hover:bg-slate-100"
+              aria-label={
+                extraSeatSide === "left"
+                  ? "Mover la silla extra a la derecha"
+                  : "Mover la silla extra a la izquierda"
+              }
+              title={
+                extraSeatSide === "left"
+                  ? "Mover la silla extra a la derecha"
+                  : "Mover la silla extra a la izquierda"
+              }
+            >
+              {extraSeatSide === "left" ? (
+                <ArrowRight aria-hidden="true" size={18} strokeWidth={2} />
               ) : (
-                <span>Extra ←</span>
-              )
-            ) : null}
+                <ArrowLeft aria-hidden="true" size={18} strokeWidth={2} />
+              )}
+            </button>
           </div>
           <div />
-          <div className="flex justify-start">
-            {extraSeatSide === "right" ? (
-              isEditMode ? (
-                <button
-                  type="button"
-                  onClick={onToggleExtraSeatSide}
-                  className="rounded px-2 py-0.5 text-slate-700 transition hover:bg-slate-100"
-                >
-                  → Extra
-                </button>
-              ) : (
-                <span>→ Extra</span>
-              )
-            ) : null}
-          </div>
         </div>
       ) : null}
 

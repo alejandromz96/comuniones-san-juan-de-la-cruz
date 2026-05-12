@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { emptyCommunionDetail } from "@/lib/communion-detail";
 import type { CommunionChild, CommunionDetail } from "@/lib/communion-detail";
 import { normalizeBenchSeatAssignments } from "@/components/communions/overview-helpers";
 
@@ -35,6 +36,8 @@ function normalizeChildren(children: CommunionChild[]) {
 function normalizeDetail(detail: CommunionDetail): CommunionDetail {
   return {
     ...detail,
+    seats: emptyCommunionDetail.seats,
+    benches: emptyCommunionDetail.benches,
     children: normalizeChildren(detail.children),
     participationItems: Array.isArray(detail.participationItems)
       ? detail.participationItems.map((item) => ({
@@ -47,8 +50,8 @@ function normalizeDetail(detail: CommunionDetail): CommunionDetail {
         }))
       : [],
     benchSeatAssignments: normalizeBenchSeatAssignments(
-      detail.benches,
-      detail.seats,
+      emptyCommunionDetail.benches,
+      emptyCommunionDetail.seats,
       detail.benchSeatAssignments,
     ),
     extraSeatSide: detail.extraSeatSide === "right" ? "right" : "left",

@@ -10,6 +10,8 @@ import { ParticipationList } from "@/components/communions/participation-list";
 import { globalEditModeScope, useStoredEditMode } from "@/components/communions/edit-mode";
 import type { CommunionDetail, ParticipationItem } from "@/lib/communion-detail";
 import {
+  getBenchSide,
+  getDefaultBenchSeatAssignments,
   getSeatIdByNumber,
   getSeatNumberFromSeatId,
   getVisibleSeatIds,
@@ -98,6 +100,17 @@ export function CommunionOverview({ detail, onUpdateDetail }: CommunionOverviewP
     visibleSeatCount,
     detail.extraSeatSide,
   );
+  const selectableBenchSeatNumbers = editingBench
+    ? visibleSeatIds
+        .filter((seatId) => {
+          const seat = detail.seats.find((currentSeat) => currentSeat.id === seatId);
+          return seat ? seat.side === getBenchSide(editingBench) : false;
+        })
+        .map((seatId) =>
+          getSeatNumberFromSeatId(seatId, detail.seats, visibleSeatCount, detail.extraSeatSide),
+        )
+        .filter((seatNumber): seatNumber is number => seatNumber !== null)
+    : [];
 
   const sortedChildren = useMemo(
     () =>
@@ -275,8 +288,31 @@ export function CommunionOverview({ detail, onUpdateDetail }: CommunionOverviewP
     });
   }
 
+  function handleRestoreDefaultBenchAssignments() {
+    if (!isEditMode) {
+      return;
+    }
+
+    onUpdateDetail({
+      ...detail,
+      benchSeatAssignments: getDefaultBenchSeatAssignments(detail.benches, detail.seats),
+    });
+  }
+
   return (
     <div className="flex flex-col gap-5">
+      {isEditMode ? (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={handleRestoreDefaultBenchAssignments}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+          >
+            Restaurar asignacion por defecto
+          </button>
+        </div>
+      ) : null}
+
       <CommunionMap
         benchSeatAssignments={detail.benchSeatAssignments}
         seats={detail.seats}
@@ -327,7 +363,7 @@ export function CommunionOverview({ detail, onUpdateDetail }: CommunionOverviewP
         <BenchSeatDialog
           bench={editingBench}
           currentSeatNumber={editingBenchSeatNumber}
-          seatNumbers={visibleSeatNumbers}
+          seatNumbers={selectableBenchSeatNumbers}
           onClose={closeBenchDialog}
           onSubmit={handleSaveBenchSeat}
         />
