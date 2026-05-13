@@ -1,7 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import {
   emptyCommunionDetail,
-  type CommunionBenchSeatAssignment,
   type CommunionChild,
   type CommunionDetail,
   type ParticipationItem,
@@ -13,7 +12,11 @@ import {
   normalizeBenchSeatAssignments,
 } from "@/components/communions/overview-helpers";
 
-function mapCommunionSummary(record: { slug: string; date: string; hour: string }): Communion {
+function mapCommunionSummary(record: {
+  slug: string;
+  date: string;
+  hour: string;
+}): Communion {
   return {
     slug: record.slug,
     date: record.date,
@@ -47,14 +50,16 @@ function mapCommunionDetail(record: {
     benchId: getBenchIdForSeatId(child.seatId, benchSeatAssignments),
   }));
 
-  const participationItems: ParticipationItem[] = record.participationItems.map((item) => ({
-    id: item.id,
-    group: item.group,
-    title: item.title,
-    assignedPerson: item.assignedPerson,
-    relatedChildId: item.relatedChildId,
-    content: item.content,
-  }));
+  const participationItems: ParticipationItem[] = record.participationItems.map(
+    (item) => ({
+      id: item.id,
+      group: item.group,
+      title: item.title,
+      assignedPerson: item.assignedPerson,
+      relatedChildId: item.relatedChildId,
+      content: item.content,
+    }),
+  );
 
   return {
     seats: emptyCommunionDetail.seats,
@@ -141,7 +146,10 @@ export async function deleteCommunion(slug: string) {
   });
 }
 
-export async function saveCommunionDetail(slug: string, detail: CommunionDetail) {
+export async function saveCommunionDetail(
+  slug: string,
+  detail: CommunionDetail,
+) {
   const communion = await prisma.communion.findUnique({
     where: { slug },
     select: { id: true },
@@ -193,7 +201,9 @@ export async function saveCommunionDetail(slug: string, detail: CommunionDetail)
     await tx.communionParticipationItem.deleteMany({
       where: {
         communionId: communion.id,
-        ...(participationIds.length > 0 ? { id: { notIn: participationIds } } : {}),
+        ...(participationIds.length > 0
+          ? { id: { notIn: participationIds } }
+          : {}),
       },
     });
 
@@ -219,32 +229,19 @@ export async function saveCommunionDetail(slug: string, detail: CommunionDetail)
       });
     }
 
-    const benchIds = normalizedAssignments.map((assignment) => assignment.benchId);
     await tx.communionBenchSeatMap.deleteMany({
       where: {
         communionId: communion.id,
-        ...(benchIds.length > 0 ? { benchId: { notIn: benchIds } } : {}),
       },
     });
 
-    for (const assignment of normalizedAssignments) {
-      await tx.communionBenchSeatMap.upsert({
-        where: {
-          communionId_benchId: {
-            communionId: communion.id,
-            benchId: assignment.benchId,
-          },
-        },
-        create: {
-          communionId: communion.id,
-          benchId: assignment.benchId,
-          seatId: assignment.seatId,
-        },
-        update: {
-          seatId: assignment.seatId,
-        },
-      });
-    }
+    await tx.communionBenchSeatMap.createMany({
+      data: normalizedAssignments.map((assignment) => ({
+        communionId: communion.id,
+        benchId: assignment.benchId,
+        seatId: assignment.seatId,
+      })),
+    });
   });
 
   return getCommunionBySlug(slug);
