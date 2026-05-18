@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { saveCommunionDetailAction } from "@/app/communion-actions";
 import { CommunionHeader } from "@/components/communions/communion-header";
 import { CommunionOverview } from "@/components/communions/communion-overview";
+import { FeedbackProvider, useFeedback } from "@/components/ui/feedback-context";
 import type { CommunionDetail } from "@/lib/communion-detail";
 import { formatCommunionHeaderDate, type Communion } from "@/lib/communions";
 
@@ -18,13 +19,26 @@ export function CommunionPageClient({
   initialDetail,
   slug,
 }: CommunionPageClientProps) {
+  return (
+    <FeedbackProvider>
+      <CommunionPageContent
+        initialCommunion={initialCommunion}
+        initialDetail={initialDetail}
+        slug={slug}
+      />
+    </FeedbackProvider>
+  );
+}
+
+function CommunionPageContent({
+  initialCommunion,
+  initialDetail,
+  slug,
+}: CommunionPageClientProps) {
   const [detail, setDetail] = useState(initialDetail);
   const [isPending, startTransition] = useTransition();
+  const { pushErrorToast, pushSuccessToast } = useFeedback();
   const communion = initialCommunion;
-
-  useEffect(() => {
-    setDetail(initialDetail);
-  }, [initialDetail]);
 
   if (!communion) {
     return (
@@ -49,14 +63,17 @@ export function CommunionPageClient({
         <CommunionOverview
           detail={detail}
           isSaving={isPending}
+          slug={slug}
           onUpdateDetail={async (nextDetail) => {
             await new Promise<void>((resolve, reject) => {
               startTransition(async () => {
                 try {
                   const result = await saveCommunionDetailAction(slug, nextDetail);
                   setDetail(result.detail);
+                  pushSuccessToast("Cambios guardados.");
                   resolve();
                 } catch (error) {
+                  pushErrorToast("No se pudieron guardar los cambios.");
                   reject(error);
                 }
               });

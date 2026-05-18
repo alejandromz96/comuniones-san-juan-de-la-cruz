@@ -8,7 +8,7 @@ type SeatButtonProps = {
   isSelected: boolean;
 };
 
-export function SeatButton({ seat, displayNumber, child, isSelected }: SeatButtonProps) {
+export function SeatButton({ displayNumber, child, isSelected }: SeatButtonProps) {
   return (
     <div
       className={`flex h-6 w-fit shrink-0 items-center justify-center rounded-sm border px-0.5 text-[0.65rem] font-semibold leading-none tabular-nums transition ${

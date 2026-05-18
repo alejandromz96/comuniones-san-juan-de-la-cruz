@@ -1,14 +1,18 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import {
+  getCommunionsForParticipationImportAction,
+  getParticipationTemplatesAction,
+} from "@/app/communion-actions";
 import { BenchSeatDialog } from "@/components/communions/bench-seat-dialog";
 import { ChildFormDialog } from "@/components/communions/child-form-dialog";
 import { ChildrenList } from "@/components/communions/children-list";
 import { CommunionMap } from "@/components/communions/communion-map";
 import { ParticipationFormDialog } from "@/components/communions/participation-form-dialog";
+import { ParticipationImportDialog } from "@/components/communions/participation-import-dialog";
 import { ParticipationList } from "@/components/communions/participation-list";
 import { globalEditModeScope, useStoredEditMode } from "@/components/communions/edit-mode";
-import type { CommunionDetail, ParticipationItem } from "@/lib/communion-detail";
 import {
   getBenchSide,
   getDefaultBenchSeatAssignments,
@@ -16,11 +20,16 @@ import {
   getSeatNumberFromSeatId,
   getVisibleSeatIds,
 } from "@/components/communions/overview-helpers";
+import { useFeedback } from "@/components/ui/feedback-context";
+import { LoadingOverlay } from "@/components/ui/loading-overlay";
+import type { CommunionDetail, ParticipationItem } from "@/lib/communion-detail";
+import type { Communion } from "@/lib/communions";
 
 type CommunionOverviewProps = {
   detail: CommunionDetail;
   isSaving?: boolean;
   onUpdateDetail: (detail: CommunionDetail) => Promise<void> | void;
+  slug: string;
 };
 
 type ChildDialogState =
@@ -77,15 +86,40 @@ function reflowChildrenAfterCountChange(
   });
 }
 
-export function CommunionOverview({ detail, isSaving = false, onUpdateDetail }: CommunionOverviewProps) {
+function buildImportedParticipationItems(
+  items: Array<{
+    assignedPerson: string;
+    content: string;
+    group: string;
+    relatedChildId: string | null;
+    title: string;
+  }>,
+) {
+  return items.map((item) => ({
+    ...item,
+    id: createParticipationId(),
+  }));
+}
+
+export function CommunionOverview({
+  detail,
+  isSaving = false,
+  onUpdateDetail,
+  slug,
+}: CommunionOverviewProps) {
   const [selectedChildId, setSelectedChildId] = useState<string | null>(null);
   const [childDialogState, setChildDialogState] = useState<ChildDialogState>(null);
   const [participationDialogState, setParticipationDialogState] = useState<ParticipationDialogState>(null);
   const [benchDialogState, setBenchDialogState] = useState<BenchDialogState>(null);
+  const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
+  const [availableCommunions, setAvailableCommunions] = useState<Communion[]>([]);
+  const [isLoadingImportOptions, setIsLoadingImportOptions] = useState(false);
+  const [isImportingParticipation, setIsImportingParticipation] = useState(false);
   const isEditMode = useStoredEditMode(globalEditModeScope);
+  const { pushErrorToast, pushSuccessToast } = useFeedback();
   const visibleSeatCount = Math.max(detail.children.length, 1);
   const visibleSeatIds = getVisibleSeatIds(detail.seats, visibleSeatCount, detail.extraSeatSide);
-  const visibleSeatNumbers = visibleSeatIds.map((_, index) => index + 1);
+  const isBusy = isSaving || isImportingParticipation;
 
   const editingChild =
     childDialogState?.mode === "edit"
@@ -138,14 +172,18 @@ export function CommunionOverview({ detail, isSaving = false, onUpdateDetail }: 
       : undefined;
 
   function closeChildDialog() {
+    if (isBusy) {
+      return;
+    }
+
     setChildDialogState(null);
   }
 
-  function handleDeleteChild(childId: string) {
+  async function handleDeleteChild(childId: string) {
     const deletedChild = detail.children.find((child) => child.id === childId);
     const remainingChildren = detail.children.filter((child) => child.id !== childId);
 
-    onUpdateDetail({
+    await onUpdateDetail({
       ...detail,
       children: reflowChildrenAfterCountChange(
         remainingChildren,
@@ -161,7 +199,7 @@ export function CommunionOverview({ detail, isSaving = false, onUpdateDetail }: 
     }
   }
 
-  function handleSaveChild(values: { name: string; seatNumber: number | null }) {
+  async function handleSaveChild(values: { name: string; seatNumber: number | null }) {
     const currentChild = editingChild;
     const currentSeatId = currentChild?.seatId ?? null;
     const nextSeatCount = currentChild ? detail.children.length : detail.children.length + 1;
@@ -198,7 +236,7 @@ export function CommunionOverview({ detail, isSaving = false, onUpdateDetail }: 
       });
     }
 
-    onUpdateDetail({
+    await onUpdateDetail({
       ...detail,
       children: nextChildren,
     });
@@ -207,26 +245,34 @@ export function CommunionOverview({ detail, isSaving = false, onUpdateDetail }: 
   }
 
   function closeParticipationDialog() {
+    if (isBusy) {
+      return;
+    }
+
     setParticipationDialogState(null);
   }
 
   function closeBenchDialog() {
+    if (isBusy) {
+      return;
+    }
+
     setBenchDialogState(null);
   }
 
-  function handleDeleteParticipationItem(itemId: string) {
-    onUpdateDetail({
+  async function handleDeleteParticipationItem(itemId: string) {
+    await onUpdateDetail({
       ...detail,
       participationItems: detail.participationItems.filter((item) => item.id !== itemId),
     });
   }
 
-  function handleSaveParticipationItem(values: Omit<ParticipationItem, "id">) {
+  async function handleSaveParticipationItem(values: Omit<ParticipationItem, "id">) {
     const nextItem: ParticipationItem = editingParticipationItem
       ? { ...editingParticipationItem, ...values }
       : { id: createParticipationId(), ...values };
 
-    onUpdateDetail({
+    await onUpdateDetail({
       ...detail,
       participationItems: editingParticipationItem
         ? detail.participationItems.map((item) => (item.id === editingParticipationItem.id ? nextItem : item))
@@ -237,14 +283,14 @@ export function CommunionOverview({ detail, isSaving = false, onUpdateDetail }: 
   }
 
   function handleBenchClick(benchId: string) {
-    if (!isEditMode) {
+    if (!isEditMode || isBusy) {
       return;
     }
 
     setBenchDialogState({ benchId });
   }
 
-  function handleSaveBenchSeat(seatNumber: number | null) {
+  async function handleSaveBenchSeat(seatNumber: number | null) {
     if (!benchDialogState) {
       return;
     }
@@ -270,7 +316,7 @@ export function CommunionOverview({ detail, isSaving = false, onUpdateDetail }: 
       return assignment;
     });
 
-    onUpdateDetail({
+    await onUpdateDetail({
       ...detail,
       benchSeatAssignments: nextAssignments,
     });
@@ -278,108 +324,181 @@ export function CommunionOverview({ detail, isSaving = false, onUpdateDetail }: 
     closeBenchDialog();
   }
 
-  function handleToggleExtraSeatSide() {
-    if (!isEditMode || detail.children.length % 2 === 0) {
+  async function handleToggleExtraSeatSide() {
+    if (!isEditMode || isBusy || detail.children.length % 2 === 0) {
       return;
     }
 
-    onUpdateDetail({
+    await onUpdateDetail({
       ...detail,
       extraSeatSide: detail.extraSeatSide === "left" ? "right" : "left",
     });
   }
 
-  function handleRestoreDefaultBenchAssignments() {
-    if (!isEditMode) {
+  async function handleRestoreDefaultBenchAssignments() {
+    if (!isEditMode || isBusy) {
       return;
     }
 
-    onUpdateDetail({
+    await onUpdateDetail({
       ...detail,
       benchSeatAssignments: getDefaultBenchSeatAssignments(detail.benches, detail.seats),
     });
   }
 
+  async function handleOpenImportDialog() {
+    setIsImportDialogOpen(true);
+    setIsLoadingImportOptions(true);
+
+    try {
+      const communions = await getCommunionsForParticipationImportAction(slug);
+      setAvailableCommunions(communions);
+    } catch {
+      pushErrorToast("No se pudieron cargar las comuniones para importar.");
+    } finally {
+      setIsLoadingImportOptions(false);
+    }
+  }
+
+  async function handleImportParticipationItems(sourceSlug: string) {
+    setIsImportingParticipation(true);
+
+    try {
+      const importedItems = await getParticipationTemplatesAction(sourceSlug);
+
+      if (importedItems.length === 0) {
+        pushErrorToast("La comunion seleccionada no tiene actividades para importar.");
+        return;
+      }
+
+      await onUpdateDetail({
+        ...detail,
+        participationItems: buildImportedParticipationItems(importedItems),
+      });
+
+      setIsImportDialogOpen(false);
+      pushSuccessToast(
+        importedItems.length === 1
+          ? "Se ha importado 1 actividad."
+          : `Se han importado ${importedItems.length} actividades.`,
+      );
+    } catch {
+      pushErrorToast("No se pudieron importar las actividades.");
+    } finally {
+      setIsImportingParticipation(false);
+    }
+  }
+
   return (
-    <div className="flex flex-col gap-5">
-      {isEditMode ? (
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={handleRestoreDefaultBenchAssignments}
-            disabled={isSaving}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            Restaurar asignacion por defecto
-          </button>
-        </div>
-      ) : null}
-
-      <CommunionMap
-        benchSeatAssignments={detail.benchSeatAssignments}
-        seats={detail.seats}
-        benches={detail.benches}
-        communionChildren={detail.children}
-        extraSeatSide={detail.extraSeatSide}
-        isEditMode={isEditMode}
-        onBenchClick={handleBenchClick}
-        onToggleExtraSeatSide={handleToggleExtraSeatSide}
-        selectedChildId={selectedChildId}
+    <div className="relative">
+      <LoadingOverlay
+        isVisible={isBusy}
+        label={isImportingParticipation ? "Importando actividades..." : "Guardando cambios..."}
       />
 
-      <ChildrenList
-        communionChildren={sortedChildren}
-        extraSeatSide={detail.extraSeatSide}
-        seats={detail.seats}
-        selectedChildId={selectedChildId}
-        onSelectChild={setSelectedChildId}
-        isEditMode={isEditMode}
-        onCreateChild={() => setChildDialogState({ mode: "create" })}
-        onEditChild={(childId) => setChildDialogState({ mode: "edit", childId })}
-        onDeleteChild={handleDeleteChild}
-      />
+      <div className="flex flex-col gap-5">
+        {isEditMode ? (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={handleRestoreDefaultBenchAssignments}
+              disabled={isBusy}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Restaurar asignacion por defecto
+            </button>
+          </div>
+        ) : null}
 
-      <ParticipationList
-        children={detail.children}
-        isEditMode={isEditMode}
-        items={detail.participationItems}
-        onCreateItem={() => setParticipationDialogState({ mode: "create" })}
-        onEditItem={(itemId) => setParticipationDialogState({ mode: "edit", itemId })}
-        onDeleteItem={handleDeleteParticipationItem}
-        selectedChildId={selectedChildId}
-      />
-
-      {childDialogState ? (
-        <ChildFormDialog
-          title={childDialogState.mode === "edit" ? "Editar niño" : "Nuevo niño"}
-          initialChild={editingChild}
-          children={detail.children}
-          extraSeatSide={detail.extraSeatSide}
+        <CommunionMap
+          benchSeatAssignments={detail.benchSeatAssignments}
           seats={detail.seats}
-          onClose={closeChildDialog}
-          onSubmit={handleSaveChild}
+          benches={detail.benches}
+          communionChildren={detail.children}
+          extraSeatSide={detail.extraSeatSide}
+          isEditMode={isEditMode}
+          onBenchClick={handleBenchClick}
+          onToggleExtraSeatSide={handleToggleExtraSeatSide}
+          selectedChildId={selectedChildId}
         />
-      ) : null}
 
-      {benchDialogState && editingBench ? (
-        <BenchSeatDialog
-          bench={editingBench}
-          currentSeatNumber={editingBenchSeatNumber}
-          seatNumbers={selectableBenchSeatNumbers}
-          onClose={closeBenchDialog}
-          onSubmit={handleSaveBenchSeat}
+        <ChildrenList
+          communionChildren={sortedChildren}
+          extraSeatSide={detail.extraSeatSide}
+          isBusy={isBusy}
+          seats={detail.seats}
+          selectedChildId={selectedChildId}
+          onSelectChild={setSelectedChildId}
+          isEditMode={isEditMode}
+          onCreateChild={() => setChildDialogState({ mode: "create" })}
+          onEditChild={(childId) => setChildDialogState({ mode: "edit", childId })}
+          onDeleteChild={handleDeleteChild}
         />
-      ) : null}
 
-      {participationDialogState ? (
-        <ParticipationFormDialog
-          title={participationDialogState.mode === "edit" ? "Editar actividad" : "Nueva actividad"}
-          initialItem={editingParticipationItem}
-          children={detail.children}
-          onClose={closeParticipationDialog}
-          onSubmit={handleSaveParticipationItem}
+        <ParticipationList
+          communionChildren={detail.children}
+          isBusy={isBusy}
+          isEditMode={isEditMode}
+          items={detail.participationItems}
+          onCreateItem={() => setParticipationDialogState({ mode: "create" })}
+          onEditItem={(itemId) => setParticipationDialogState({ mode: "edit", itemId })}
+          onDeleteItem={handleDeleteParticipationItem}
+          onImportItems={handleOpenImportDialog}
+          selectedChildId={selectedChildId}
         />
-      ) : null}
+
+        {childDialogState ? (
+          <ChildFormDialog
+            key={childDialogState.mode === "edit" ? childDialogState.childId : "create-child"}
+            title={childDialogState.mode === "edit" ? "Editar nino" : "Nuevo nino"}
+            initialChild={editingChild}
+            communionChildren={detail.children}
+            extraSeatSide={detail.extraSeatSide}
+            isSubmitting={isBusy}
+            seats={detail.seats}
+            onClose={closeChildDialog}
+            onSubmit={handleSaveChild}
+          />
+        ) : null}
+
+        {benchDialogState && editingBench ? (
+          <BenchSeatDialog
+            key={benchDialogState.benchId}
+            bench={editingBench}
+            currentSeatNumber={editingBenchSeatNumber}
+            isSubmitting={isBusy}
+            seatNumbers={selectableBenchSeatNumbers}
+            onClose={closeBenchDialog}
+            onSubmit={handleSaveBenchSeat}
+          />
+        ) : null}
+
+        {participationDialogState ? (
+          <ParticipationFormDialog
+            key={participationDialogState.mode === "edit" ? participationDialogState.itemId : "create-item"}
+            title={participationDialogState.mode === "edit" ? "Editar actividad" : "Nueva actividad"}
+            initialItem={editingParticipationItem}
+            communionChildren={detail.children}
+            isSubmitting={isBusy}
+            onClose={closeParticipationDialog}
+            onSubmit={handleSaveParticipationItem}
+          />
+        ) : null}
+
+        {isImportDialogOpen ? (
+          <ParticipationImportDialog
+            availableCommunions={availableCommunions}
+            isLoadingOptions={isLoadingImportOptions}
+            isSubmitting={isImportingParticipation}
+            onClose={() => {
+              if (!isImportingParticipation) {
+                setIsImportDialogOpen(false);
+              }
+            }}
+            onSubmit={handleImportParticipationItems}
+          />
+        ) : null}
+      </div>
     </div>
   );
 }

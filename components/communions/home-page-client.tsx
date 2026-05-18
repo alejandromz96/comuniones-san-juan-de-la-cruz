@@ -3,7 +3,7 @@
 import { Pencil, Plus, Trash2, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import {
   createCommunionAction,
   deleteCommunionAction,
@@ -16,6 +16,8 @@ import {
   setStoredEditMode,
   useStoredEditMode,
 } from "@/components/communions/edit-mode";
+import { FeedbackProvider, useFeedback } from "@/components/ui/feedback-context";
+import { LoadingOverlay } from "@/components/ui/loading-overlay";
 import { formatCommunionTime, groupCommunionsByDate, type Communion } from "@/lib/communions";
 
 type HomePageClientProps = {
@@ -32,6 +34,14 @@ function hasDuplicateSlug(items: Communion[], slug: string, originalSlug?: strin
 }
 
 export function HomePageClient({ initialCommunions }: HomePageClientProps) {
+  return (
+    <FeedbackProvider>
+      <HomePageContent initialCommunions={initialCommunions} />
+    </FeedbackProvider>
+  );
+}
+
+function HomePageContent({ initialCommunions }: HomePageClientProps) {
   const currentYear = new Date().getFullYear();
   const [communions, setCommunions] = useState(initialCommunions);
   const groupedCommunions = useMemo(() => groupCommunionsByDate(communions), [communions]);
@@ -39,10 +49,7 @@ export function HomePageClient({ initialCommunions }: HomePageClientProps) {
   const [isAccessModalOpen, setIsAccessModalOpen] = useState(false);
   const [formMode, setFormMode] = useState<FormMode>(null);
   const [isPending, startTransition] = useTransition();
-
-  useEffect(() => {
-    setCommunions(initialCommunions);
-  }, [initialCommunions]);
+  const { pushErrorToast, pushSuccessToast } = useFeedback();
 
   function toggleEditMode() {
     if (isEditMode) {
@@ -69,32 +76,49 @@ export function HomePageClient({ initialCommunions }: HomePageClientProps) {
 
     if (formMode?.type === "edit") {
       if (hasDuplicateSlug(communions, values.slug, formMode.slug)) {
+        pushErrorToast("Ya existe otra comunion con ese identificador.");
         return;
       }
 
       startTransition(async () => {
-        const result = await updateCommunionAction(formMode.slug, values);
-        setCommunions(result.communions);
-        closeFormModal();
+        try {
+          const result = await updateCommunionAction(formMode.slug, values);
+          setCommunions(result.communions);
+          closeFormModal();
+          pushSuccessToast("Comunion actualizada correctamente.");
+        } catch {
+          pushErrorToast("No se pudo actualizar la comunion.");
+        }
       });
       return;
     }
 
     if (hasDuplicateSlug(communions, values.slug)) {
+      pushErrorToast("Ya existe otra comunion con ese identificador.");
       return;
     }
 
     startTransition(async () => {
-      const nextCommunions = await createCommunionAction(values);
-      setCommunions(nextCommunions);
-      closeFormModal();
+      try {
+        const nextCommunions = await createCommunionAction(values);
+        setCommunions(nextCommunions);
+        closeFormModal();
+        pushSuccessToast("Comunion creada correctamente.");
+      } catch {
+        pushErrorToast("No se pudo crear la comunion.");
+      }
     });
   }
 
   function handleDeleteCommunion(slug: string) {
     startTransition(async () => {
-      const nextCommunions = await deleteCommunionAction(slug);
-      setCommunions(nextCommunions);
+      try {
+        const nextCommunions = await deleteCommunionAction(slug);
+        setCommunions(nextCommunions);
+        pushSuccessToast("Comunion eliminada correctamente.");
+      } catch {
+        pushErrorToast("No se pudo eliminar la comunion.");
+      }
     });
   }
 
@@ -104,7 +128,9 @@ export function HomePageClient({ initialCommunions }: HomePageClientProps) {
       : undefined;
 
   return (
-    <main className="min-h-screen bg-slate-50 px-5 py-8 text-slate-900">
+    <main className="relative min-h-screen bg-slate-50 px-5 py-8 text-slate-900">
+      <LoadingOverlay isVisible={isPending} label="Procesando..." />
+
       <div className="mx-auto flex w-full max-w-md flex-col items-center gap-8">
         <header className="relative flex w-full flex-col items-center gap-4 text-center">
           <div className="absolute right-0 top-0 flex items-center gap-2">
@@ -223,9 +249,11 @@ export function HomePageClient({ initialCommunions }: HomePageClientProps) {
 
       {formMode ? (
         <CommunionFormDialog
+          key={formMode.type === "edit" ? `edit-${formMode.slug}` : "create-communion"}
           title={formMode.type === "edit" ? "Editar comunión" : "Nueva comunión"}
           submitLabel={formMode.type === "edit" ? "Guardar cambios" : "Crear comunión"}
           initialValues={editingCommunion}
+          isSubmitting={isPending}
           onClose={closeFormModal}
           onSubmit={handleSaveCommunion}
         />

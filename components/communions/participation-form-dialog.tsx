@@ -1,13 +1,14 @@
 "use client";
 
-import { FormEvent, useEffect, useId, useState } from "react";
+import { FormEvent, useId, useState } from "react";
 import { Modal } from "@/components/ui/modal";
 import type { CommunionChild, ParticipationItem } from "@/lib/communion-detail";
 import { participationItemFormSchema } from "@/validation/participation-items";
 
 type ParticipationFormDialogProps = {
-  children: CommunionChild[];
+  communionChildren: CommunionChild[];
   initialItem?: ParticipationItem;
+  isSubmitting?: boolean;
   onClose: () => void;
   onSubmit: (values: {
     group: string;
@@ -15,7 +16,7 @@ type ParticipationFormDialogProps = {
     assignedPerson: string;
     relatedChildId: string | null;
     content: string;
-  }) => void;
+  }) => Promise<void> | void;
   title: string;
 };
 
@@ -28,8 +29,9 @@ type ParticipationFormState = {
 };
 
 export function ParticipationFormDialog({
-  children,
+  communionChildren,
   initialItem,
+  isSubmitting = false,
   onClose,
   onSubmit,
   title,
@@ -47,17 +49,6 @@ export function ParticipationFormDialog({
     content: initialItem?.content ?? "",
   });
   const [errors, setErrors] = useState<Partial<Record<keyof ParticipationFormState, string>>>({});
-
-  useEffect(() => {
-    setValues({
-      group: initialItem?.group ?? "",
-      title: initialItem?.title ?? "",
-      assignedPerson: initialItem?.assignedPerson ?? "",
-      relatedChildId: initialItem?.relatedChildId ?? "",
-      content: initialItem?.content ?? "",
-    });
-    setErrors({});
-  }, [initialItem]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -89,7 +80,7 @@ export function ParticipationFormDialog({
   return (
     <Modal
       title={title}
-      description="Define el grupo, el título y el contenido que se mostrará al desplegar la actividad."
+      description="Define el grupo, el titulo y el contenido que se mostrara al desplegar la actividad."
       onClose={onClose}
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -100,6 +91,7 @@ export function ParticipationFormDialog({
           <input
             id={groupId}
             value={values.group}
+            disabled={isSubmitting}
             onChange={(event) => {
               setErrors((current) => ({ ...current, group: undefined }));
               setValues((current) => ({ ...current, group: event.target.value }));
@@ -113,11 +105,12 @@ export function ParticipationFormDialog({
 
         <div>
           <label htmlFor={titleId} className="text-sm font-medium text-slate-700">
-            Título
+            Titulo
           </label>
           <input
             id={titleId}
             value={values.title}
+            disabled={isSubmitting}
             onChange={(event) => {
               setErrors((current) => ({ ...current, title: undefined }));
               setValues((current) => ({ ...current, title: event.target.value }));
@@ -135,6 +128,7 @@ export function ParticipationFormDialog({
           <input
             id={personId}
             value={values.assignedPerson}
+            disabled={isSubmitting}
             onChange={(event) => {
               setErrors((current) => ({ ...current, assignedPerson: undefined }));
               setValues((current) => ({ ...current, assignedPerson: event.target.value }));
@@ -145,19 +139,20 @@ export function ParticipationFormDialog({
 
         <div>
           <label htmlFor={childId} className="text-sm font-medium text-slate-700">
-            Niño asociado
+            Nino asociado
           </label>
           <select
             id={childId}
             value={values.relatedChildId}
+            disabled={isSubmitting}
             onChange={(event) => {
               setErrors((current) => ({ ...current, relatedChildId: undefined }));
               setValues((current) => ({ ...current, relatedChildId: event.target.value }));
             }}
             className="field-control mt-2 min-h-12 w-full px-3 py-2"
           >
-            <option value="">Sin niño asociado</option>
-            {children.map((child) => (
+            <option value="">Sin nino asociado</option>
+            {communionChildren.map((child) => (
               <option key={child.id} value={child.id}>
                 {child.name}
               </option>
@@ -172,6 +167,7 @@ export function ParticipationFormDialog({
           <textarea
             id={contentId}
             value={values.content}
+            disabled={isSubmitting}
             onChange={(event) => {
               setErrors((current) => ({ ...current, content: undefined }));
               setValues((current) => ({ ...current, content: event.target.value }));
@@ -182,7 +178,8 @@ export function ParticipationFormDialog({
 
         <button
           type="submit"
-          className="mt-1 flex min-h-12 w-full items-center justify-center rounded-lg bg-slate-900 px-4 py-3 font-semibold text-white transition hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+          disabled={isSubmitting}
+          className="mt-1 flex min-h-12 w-full items-center justify-center rounded-lg bg-slate-900 px-4 py-3 font-semibold text-white transition hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 disabled:cursor-not-allowed disabled:opacity-60"
         >
           Guardar
         </button>

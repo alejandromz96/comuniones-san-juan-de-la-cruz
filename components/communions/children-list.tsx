@@ -7,6 +7,7 @@ import { getSeatLabel } from "@/components/communions/overview-helpers";
 type ChildrenListProps = {
   communionChildren: CommunionChild[];
   extraSeatSide: "left" | "right";
+  isBusy?: boolean;
   isEditMode: boolean;
   onCreateChild: () => void;
   onDeleteChild: (childId: string) => void;
@@ -19,6 +20,7 @@ type ChildrenListProps = {
 export function ChildrenList({
   communionChildren,
   extraSeatSide,
+  isBusy = false,
   isEditMode,
   onCreateChild,
   onDeleteChild,
@@ -30,14 +32,15 @@ export function ChildrenList({
   return (
     <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">Niños</h2>
+        <h2 className="text-xl font-semibold">Ninos</h2>
 
         {isEditMode ? (
           <button
             type="button"
             onClick={onCreateChild}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-800 transition hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
-            aria-label="Añadir niño"
+            disabled={isBusy}
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-800 transition hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 disabled:cursor-not-allowed disabled:opacity-60"
+            aria-label="Anadir nino"
           >
             <Plus aria-hidden="true" size={18} strokeWidth={2.25} />
           </button>
@@ -46,7 +49,7 @@ export function ChildrenList({
 
       {communionChildren.length === 0 ? (
         <p className="mt-4 text-sm leading-6 text-slate-600">
-          {isEditMode ? "Todavía no hay niños. Usa el botón + para añadir el primero." : "No hay niños asignados todavía."}
+          {isEditMode ? "Todavia no hay ninos. Usa el boton + para anadir el primero." : "No hay ninos asignados todavia."}
         </p>
       ) : (
         <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(126px,1fr))] items-start gap-2">
@@ -82,7 +85,8 @@ export function ChildrenList({
                     <button
                       type="button"
                       onClick={() => onEditChild(child.id)}
-                      className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-800 transition hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+                      disabled={isBusy}
+                      className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-800 transition hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 disabled:cursor-not-allowed disabled:opacity-60"
                       aria-label={`Editar ${child.name}`}
                     >
                       <Pencil aria-hidden="true" size={15} strokeWidth={2.25} />
@@ -91,7 +95,8 @@ export function ChildrenList({
                     <button
                       type="button"
                       onClick={() => onDeleteChild(child.id)}
-                      className="flex h-9 w-9 items-center justify-center rounded-full border border-red-200 bg-white text-red-700 transition hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300"
+                      disabled={isBusy}
+                      className="flex h-9 w-9 items-center justify-center rounded-full border border-red-200 bg-white text-red-700 transition hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300 disabled:cursor-not-allowed disabled:opacity-60"
                       aria-label={`Eliminar ${child.name}`}
                     >
                       <Trash2 aria-hidden="true" size={15} strokeWidth={2.25} />

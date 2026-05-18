@@ -1,18 +1,19 @@
 "use client";
 
-import { FormEvent, useEffect, useId, useMemo, useState } from "react";
-import type { CommunionChild, CommunionSeat, ExtraSeatSide } from "@/lib/communion-detail";
-import { Modal } from "@/components/ui/modal";
+import { FormEvent, useId, useMemo, useState } from "react";
 import { getSeatNumberFromSeatId } from "@/components/communions/overview-helpers";
+import { Modal } from "@/components/ui/modal";
+import type { CommunionChild, CommunionSeat, ExtraSeatSide } from "@/lib/communion-detail";
 import { communionChildFormSchema } from "@/validation/communion-children";
 
 type ChildFormDialogProps = {
-  children: CommunionChild[];
+  communionChildren: CommunionChild[];
   extraSeatSide: ExtraSeatSide;
-  seats: CommunionSeat[];
   initialChild?: CommunionChild;
+  isSubmitting?: boolean;
   onClose: () => void;
-  onSubmit: (values: { name: string; seatNumber: number | null }) => void;
+  onSubmit: (values: { name: string; seatNumber: number | null }) => Promise<void> | void;
+  seats: CommunionSeat[];
   title: string;
 };
 
@@ -22,17 +23,18 @@ type ChildFormState = {
 };
 
 export function ChildFormDialog({
-  children,
+  communionChildren,
   extraSeatSide,
-  seats,
   initialChild,
+  isSubmitting = false,
   onClose,
   onSubmit,
+  seats,
   title,
 }: ChildFormDialogProps) {
   const nameId = useId();
   const seatId = useId();
-  const seatLimit = initialChild ? children.length : children.length + 1;
+  const seatLimit = initialChild ? communionChildren.length : communionChildren.length + 1;
   const [values, setValues] = useState<ChildFormState>({
     name: initialChild?.name ?? "",
     seatNumber: String(getSeatNumberFromSeatId(initialChild?.seatId ?? null, seats, seatLimit, extraSeatSide) ?? ""),
@@ -43,33 +45,24 @@ export function ChildFormDialog({
   const occupiedBySeat = useMemo(
     () =>
       new Map(
-        children
+        communionChildren
           .filter((child) => child.seatId)
           .map((child) => {
             const seatNumber = getSeatNumberFromSeatId(child.seatId, seats, seatLimit, extraSeatSide) ?? 0;
             return [seatNumber, child] as const;
           }),
       ),
-    [children, extraSeatSide, seatLimit, seats],
+    [communionChildren, extraSeatSide, seatLimit, seats],
   );
 
   const selectedSeatNumber = values.seatNumber ? Number(values.seatNumber) : null;
-  const occupiedChild =
-    selectedSeatNumber !== null ? occupiedBySeat.get(selectedSeatNumber) : undefined;
+  const occupiedChild = selectedSeatNumber !== null ? occupiedBySeat.get(selectedSeatNumber) : undefined;
   const seatConflict =
     occupiedChild && occupiedChild.id !== initialChild?.id
       ? initialChild?.seatId
-        ? `Ese asiento ya está ocupado por ${occupiedChild.name}. Se intercambiarán los asientos.`
-        : `Ese asiento ya está ocupado por ${occupiedChild.name}. Al guardar, ese niño se quedará sin asiento.`
+        ? `Ese asiento ya esta ocupado por ${occupiedChild.name}. Se intercambiaran los asientos.`
+        : `Ese asiento ya esta ocupado por ${occupiedChild.name}. Al guardar, ese nino se quedara sin asiento.`
       : "";
-
-  useEffect(() => {
-    setValues({
-      name: initialChild?.name ?? "",
-      seatNumber: String(getSeatNumberFromSeatId(initialChild?.seatId ?? null, seats, seatLimit, extraSeatSide) ?? ""),
-    });
-    setErrors({});
-  }, [extraSeatSide, initialChild, seatLimit, seats]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -110,6 +103,7 @@ export function ChildFormDialog({
           <input
             id={nameId}
             value={values.name}
+            disabled={isSubmitting}
             onChange={(event) => {
               setErrors((current) => ({ ...current, name: undefined }));
               setValues((current) => ({ ...current, name: event.target.value }));
@@ -127,6 +121,7 @@ export function ChildFormDialog({
           <select
             id={seatId}
             value={values.seatNumber}
+            disabled={isSubmitting}
             onChange={(event) => {
               setErrors((current) => ({ ...current, seatNumber: undefined }));
               setValues((current) => ({ ...current, seatNumber: event.target.value }));
@@ -148,14 +143,13 @@ export function ChildFormDialog({
             })}
           </select>
           {seatConflict ? <p className="mt-2 text-sm font-medium text-amber-700">{seatConflict}</p> : null}
-          {errors.seatNumber ? (
-            <p className="mt-2 text-sm font-medium text-red-700">{errors.seatNumber}</p>
-          ) : null}
+          {errors.seatNumber ? <p className="mt-2 text-sm font-medium text-red-700">{errors.seatNumber}</p> : null}
         </div>
 
         <button
           type="submit"
-          className="mt-1 flex min-h-12 w-full items-center justify-center rounded-lg bg-slate-900 px-4 py-3 font-semibold text-white transition hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+          disabled={isSubmitting}
+          className="mt-1 flex min-h-12 w-full items-center justify-center rounded-lg bg-slate-900 px-4 py-3 font-semibold text-white transition hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 disabled:cursor-not-allowed disabled:opacity-60"
         >
           Guardar
         </button>

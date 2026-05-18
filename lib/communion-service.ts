@@ -79,6 +79,19 @@ export async function getCommunions() {
   return communions.map(mapCommunionSummary);
 }
 
+export async function getCommunionSummariesExceptSlug(currentSlug: string) {
+  const communions = await prisma.communion.findMany({
+    where: {
+      slug: {
+        not: currentSlug,
+      },
+    },
+    orderBy: [{ date: "asc" }, { hour: "asc" }],
+  });
+
+  return communions.map(mapCommunionSummary);
+}
+
 export async function getCommunionBySlug(slug: string) {
   const communion = await prisma.communion.findUnique({
     where: { slug },
@@ -103,6 +116,34 @@ export async function getCommunionBySlug(slug: string) {
     communion: mapCommunionSummary(communion),
     detail: mapCommunionDetail(communion),
   };
+}
+
+export async function getCommunionParticipationTemplates(sourceSlug: string) {
+  const communion = await prisma.communion.findUnique({
+    where: { slug: sourceSlug },
+    select: {
+      participationItems: {
+        orderBy: [{ group: "asc" }, { title: "asc" }, { createdAt: "asc" }],
+        select: {
+          group: true,
+          title: true,
+          content: true,
+        },
+      },
+    },
+  });
+
+  if (!communion) {
+    throw new Error("Comunion no encontrada.");
+  }
+
+  return communion.participationItems.map((item) => ({
+    group: item.group,
+    title: item.title,
+    assignedPerson: "",
+    relatedChildId: null,
+    content: item.content,
+  }));
 }
 
 export async function createCommunion(values: Communion) {

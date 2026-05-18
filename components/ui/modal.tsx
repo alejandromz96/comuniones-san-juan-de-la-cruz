@@ -6,11 +6,18 @@ import type { ReactNode } from "react";
 type ModalProps = {
   children: ReactNode;
   description?: string;
+  maxWidthClassName?: string;
   onClose: () => void;
   title: string;
 };
 
-export function Modal({ children, description, onClose, title }: ModalProps) {
+export function Modal({
+  children,
+  description,
+  maxWidthClassName = "max-w-sm",
+  onClose,
+  title,
+}: ModalProps) {
   return (
     <div
       className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/35 px-5 py-6"
@@ -19,7 +26,9 @@ export function Modal({ children, description, onClose, title }: ModalProps) {
       aria-labelledby="modal-title"
       aria-describedby={description ? "modal-description" : undefined}
     >
-      <div className="flex max-h-[calc(100vh-3rem)] w-full max-w-sm flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl">
+      <div
+        className={`flex max-h-[calc(100vh-3rem)] w-full ${maxWidthClassName} flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl`}
+      >
         <div className="overflow-y-auto p-5">
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>

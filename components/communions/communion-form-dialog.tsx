@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useId, useMemo, useState } from "react";
+import { FormEvent, useId, useMemo, useState } from "react";
 import type { Communion } from "@/lib/communions";
 import { Modal } from "@/components/ui/modal";
 import { communionFormSchema } from "@/validation/communions";
@@ -9,6 +9,7 @@ export type CommunionFormValues = Communion;
 
 type CommunionFormDialogProps = {
   initialValues?: CommunionFormValues;
+  isSubmitting?: boolean;
   onClose: () => void;
   onSubmit: (values: CommunionFormValues) => void;
   submitLabel: string;
@@ -38,6 +39,7 @@ function buildSlugSuggestion(date: string, hour: string) {
 
 export function CommunionFormDialog({
   initialValues,
+  isSubmitting = false,
   onClose,
   onSubmit,
   submitLabel,
@@ -54,24 +56,6 @@ export function CommunionFormDialog({
     () => buildSlugSuggestion(values.date, values.hour),
     [values.date, values.hour],
   );
-
-  useEffect(() => {
-    setValues(initialValues ?? emptyValues);
-    setErrors({});
-    setIsSlugTouched(Boolean(initialValues?.slug));
-  }, [initialValues]);
-
-  useEffect(() => {
-    if (isSlugTouched) {
-      return;
-    }
-
-    setValues((current) => ({
-      ...current,
-      slug: current.date || current.hour ? slugSuggestion : "",
-    }));
-    setErrors((current) => ({ ...current, slug: undefined }));
-  }, [isSlugTouched, slugSuggestion]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -110,6 +94,7 @@ export function CommunionFormDialog({
           <input
             id={slugId}
             value={values.slug}
+            disabled={isSubmitting}
             onChange={(event) => {
               setIsSlugTouched(true);
               setErrors((current) => ({ ...current, slug: undefined }));
@@ -131,9 +116,19 @@ export function CommunionFormDialog({
             id={dateId}
             type="date"
             value={values.date}
+            disabled={isSubmitting}
             onChange={(event) => {
               setErrors((current) => ({ ...current, date: undefined }));
-              setValues((current) => ({ ...current, date: event.target.value }));
+              setValues((current) => {
+                const nextDate = event.target.value;
+                const nextSlug = !isSlugTouched
+                  ? nextDate || current.hour
+                    ? buildSlugSuggestion(nextDate, current.hour)
+                    : ""
+                  : current.slug;
+
+                return { ...current, date: nextDate, slug: nextSlug };
+              });
             }}
             className="field-control mt-2 min-h-12 w-full px-3 py-2"
           />
@@ -148,9 +143,19 @@ export function CommunionFormDialog({
             id={hourId}
             type="time"
             value={values.hour}
+            disabled={isSubmitting}
             onChange={(event) => {
               setErrors((current) => ({ ...current, hour: undefined }));
-              setValues((current) => ({ ...current, hour: event.target.value }));
+              setValues((current) => {
+                const nextHour = event.target.value;
+                const nextSlug = !isSlugTouched
+                  ? current.date || nextHour
+                    ? buildSlugSuggestion(current.date, nextHour)
+                    : ""
+                  : current.slug;
+
+                return { ...current, hour: nextHour, slug: nextSlug };
+              });
             }}
             className="field-control mt-2 min-h-12 w-full px-3 py-2"
           />
@@ -159,7 +164,8 @@ export function CommunionFormDialog({
 
         <button
           type="submit"
-          className="mt-1 flex min-h-12 w-full items-center justify-center rounded-lg bg-slate-900 px-4 py-3 font-semibold text-white transition hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+          disabled={isSubmitting}
+          className="mt-1 flex min-h-12 w-full items-center justify-center rounded-lg bg-slate-900 px-4 py-3 font-semibold text-white transition hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {submitLabel}
         </button>

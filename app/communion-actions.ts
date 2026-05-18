@@ -7,6 +7,8 @@ import {
   createCommunion,
   deleteCommunion,
   getCommunionBySlug,
+  getCommunionParticipationTemplates,
+  getCommunionSummariesExceptSlug,
   getCommunions,
   saveCommunionDetail,
   updateCommunion,
@@ -52,4 +54,12 @@ export async function saveCommunionDetailAction(slug: string, detail: CommunionD
 
 export async function getCommunionDetailAction(slug: string) {
   return getCommunionBySlug(slug);
+}
+
+export async function getCommunionsForParticipationImportAction(currentSlug: string) {
+  return getCommunionSummariesExceptSlug(currentSlug);
+}
+
+export async function getParticipationTemplatesAction(sourceSlug: string) {
+  return getCommunionParticipationTemplates(sourceSlug);
 }
